@@ -67,3 +67,15 @@ def require(role: Role):
             raise Problem(403, "forbidden", f"Action requires role: {role}.")
         return user
     return check
+
+
+def require_roles(*roles: Role):
+    """Allow any of the given roles (used by the trial swap gate action)."""
+    allowed = {role.value if isinstance(role, Role) else str(role) for role in roles}
+
+    def check(user=Depends(current_user)):
+        if user["role"] not in allowed:
+            raise Problem(403, "forbidden",
+                           f"Action requires one of roles: {', '.join(sorted(allowed))}.")
+        return user
+    return check

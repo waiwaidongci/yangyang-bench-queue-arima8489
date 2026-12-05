@@ -6,19 +6,21 @@ from psycopg_pool import PoolTimeout
 
 
 class Problem(Exception):
-    def __init__(self, status: int, code: str, detail: str):
+    def __init__(self, status: int, code: str, detail: str, payload: dict | None = None):
         super().__init__(detail)
         self.status = status
         self.code = code
         self.detail = detail
+        # Optional machine-readable body fields (e.g. the rejected swap basis).
+        self.payload = payload or {}
 
 
 async def problem_response(request: Request, error: Problem) -> JSONResponse:
     headers = {"WWW-Authenticate": "Bearer"} if error.status == 401 else None
-    return JSONResponse(
-        {"code": error.code, "detail": error.detail, "request_id": request.state.request_id},
-        status_code=error.status, headers=headers,
-    )
+    body = {"code": error.code, "detail": error.detail, "request_id": request.state.request_id}
+    if error.payload:
+        body.update(error.payload)
+    return JSONResponse(body, status_code=error.status, headers=headers)
 
 
 async def unavailable(request: Request, _error) -> JSONResponse:
